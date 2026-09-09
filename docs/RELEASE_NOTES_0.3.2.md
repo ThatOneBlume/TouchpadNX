@@ -2,6 +2,10 @@
 
 TouchpadNX converts a configurable region of the Nintendo Switch touchscreen into right-stick HID input. It includes relative Trackpad and anchored Virtual Stick modes, an optional rounded in-game zone indicator, per-game profiles and English/Russian settings.
 
+## Demo
+
+The [real-hardware MP4 demo](https://github.com/Baslim734/TouchpadNX/releases/download/v0.3.2/TouchpadNX-demo.mp4) shows the visible touchpad zone and the in-game camera following finger movement on a Switch OLED.
+
 ## Tested configuration
 
 - Switch OLED

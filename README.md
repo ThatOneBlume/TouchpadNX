@@ -15,7 +15,9 @@ TouchpadNX translates touchscreen gestures into the selected controller's right-
 
 ## Demo
 
-A short real-hardware demonstration will be added before the wider public announcement. It will show a finger moving across the configured zone while the in-game camera turns in response. The recording plan is in [docs/DEMO_RECORDING.md](docs/DEMO_RECORDING.md).
+![TouchpadNX running on a Switch OLED](media/TouchpadNX-demo.gif)
+
+Recorded on a Switch OLED in S.T.A.L.K.E.R.: Shadow of Chornobyl. The green rectangle is the configured touchpad zone; the in-game camera follows the finger movement. [Download the higher-quality MP4](https://github.com/Baslim734/TouchpadNX/releases/download/v0.3.2/TouchpadNX-demo.mp4).
 
 ## Features
 
