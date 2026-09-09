@@ -42,9 +42,11 @@ Reports from original/V1, revised/V2 and Lite consoles are especially useful. Pl
 
 ## Verification
 
-Installer SHA-256: `544dfce049eab67c2d223a45d5c51b36a748df842784f9df1852811c2ccd9ff0`
+Installer SHA-256: `dec6db47addb76e22a20bb7d93a048cab81c95b9789342b690b56771e6723d09`
 
 Host validation: 59 gesture-engine checks and 5,497 ring-history assertions passed. ARM64 sysmodule, overlay and diagnostic builds were produced and structurally verified.
+
+The same host suites are run on Linux/GCC by GitHub Actions.
 
 ## AI disclosure
 

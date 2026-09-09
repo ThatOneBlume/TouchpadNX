@@ -6,6 +6,7 @@
 - Fix the `2162-0002` crash whose reported PC resolves to the first unmounted filesystem operation.
 - The language selector saves the choice and shows `Saved · press B`; the user exits through the normal B-button path and reopens TouchpadNX.
 - Keep all automatic overlay lifecycle actions out of the language callback.
+- Make ring capacity deduction portable across MSVC and GCC so the public host-test workflow builds on Linux.
 
 ## 0.3.1 — 2026-09-09
 

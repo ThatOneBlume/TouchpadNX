@@ -24,7 +24,8 @@ template<class Cell> bool read_cell(const Cell& src, Cell& out) {
 // Each destination uses its own ring cursor. Never copy an advertised source
 // header first or rewrite a currently visible sample with a different value.
 template<class Ring,class Transform> bool mirror_ring(Ring& dst,const Ring& src,Transform transform) {
-    constexpr size_t capacity=std::size(src.storage);
+    constexpr size_t capacity=std::extent_v<std::remove_reference_t<decltype(src.storage)>>;
+    static_assert(capacity>1);
     const auto tail=acquire(src.header.tail), raw_count=acquire(src.header.count);
     if(tail>=capacity || raw_count>capacity) return false;
     const auto count=std::min<uint64_t>(raw_count,capacity-1);
