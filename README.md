@@ -1,4 +1,4 @@
-﻿# TouchpadNX 0.3.2
+# TouchpadNX 0.3.2
 
 **Experimental Nintendo Switch homebrew.** TouchpadNX turns a configurable region of the Switch touchscreen into right-stick input for games running on the console.
 
