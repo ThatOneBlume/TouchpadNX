@@ -1,4 +1,4 @@
-# TouchpadNX 0.3.2
+﻿# TouchpadNX 0.3.2
 
 **Experimental Nintendo Switch homebrew.** TouchpadNX turns a configurable region of the Switch touchscreen into right-stick input for games running on the console.
 
@@ -8,7 +8,7 @@
 > TouchpadNX is an experimental Atmosphère HID MITM sysmodule. It changes the controller data seen by games and has only received partial hardware testing. Read the compatibility notes and known limitations before installing it.
 
 > [!NOTE]
-> **Fixed fork — v0.3.2-fix1:** this fork fixes the HUD-mode out-of-memory crash (`2345-0002` / `LibnxError_OutOfMemory`) and adds the missing libtesla options required to build the v0.3.2 sources. See the [patched release](https://github.com/levkuzmenko99-max/TouchpadNX/releases/tag/v0.3.2-fix1) and the [fix commit](https://github.com/levkuzmenko99-max/TouchpadNX/commit/ed30316). The original source code and installation files are otherwise unchanged.
+> **Fixed fork — v0.3.2-fix1:** this fork fixes the HUD-mode out-of-memory crash (`2345-0002` / `LibnxError_OutOfMemory`) and adds the missing libtesla options required to build the v0.3.2 sources. See the [patched release](https://github.com/ThatOneBlume/TouchpadNX/releases/tag/v0.3.2-fix1) and the [fix commit](https://github.com/ThatOneBlume/TouchpadNX/commit/ed30316). The original source code and installation files are otherwise unchanged.
 
 ## Why this exists
 
