@@ -7,6 +7,9 @@
 > [!WARNING]
 > TouchpadNX is an experimental Atmosphère HID MITM sysmodule. It changes the controller data seen by games and has only received partial hardware testing. Read the compatibility notes and known limitations before installing it.
 
+> [!NOTE]
+> **Fixed fork — v0.3.2-fix1:** this fork fixes the HUD-mode out-of-memory crash (`2345-0002` / `LibnxError_OutOfMemory`) and adds the missing libtesla options required to build the v0.3.2 sources. See the [patched release](https://github.com/levkuzmenko99-max/TouchpadNX/releases/tag/v0.3.2-fix1) and the [fix commit](https://github.com/levkuzmenko99-max/TouchpadNX/commit/ed30316). The original source code and installation files are otherwise unchanged.
+
 ## Why this exists
 
 I wanted Steam Deck-style touchpad aiming in a controller-and-tablet setup, but my Honor MagicPad and the controllers that can hold it are too large. I do not own a Steam Controller. After a friend bought a handheld PC, I wondered whether the same basic idea could work on my Switch OLED: the Joy-Cons are compact, and the touchscreen is in a comfortable position for finger movement.
