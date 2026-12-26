@@ -23,6 +23,7 @@ Result last_error=0;
 uint64_t last_poll=0;
 bool visible=false;
 bool sd_mounted=false;
+bool sdmc_ready=false;
 uint32_t hud_redraw_frames=4;
 bool hud_released_foreground=false;
 enum class UiLanguage { English, Russian };
@@ -33,7 +34,7 @@ const char* tr(const char* english,const char* russian) {
 }
 void load_ui_language() {
     ui_language=UiLanguage::English;
-    if(!sd_mounted) return;
+    if(!sdmc_ready) return;
     FILE* file=std::fopen(UiConfigPath,"rb");
     if(!file) return;
     char line[32]{};
@@ -42,7 +43,7 @@ void load_ui_language() {
     std::fclose(file);
 }
 bool save_ui_language(UiLanguage next) {
-    if(!sd_mounted) return false;
+    if(!sdmc_ready) return false;
     mkdir("sdmc:/config/TouchpadNX",0777);
     FILE* file=std::fopen(UiConfigPath,"wb");
     if(!file) return false;
@@ -144,7 +145,7 @@ void pause(bool paused) {
     last_error=serviceDispatchIn(&module,3,flag);
 }
 bool save(bool per_game) {
-    if(!sd_mounted || (per_game && !status.title_id)) return false;
+    if(!sdmc_ready || (per_game && !status.title_id)) return false;
     mkdir("sdmc:/config/TouchpadNX",0777);
     mkdir("sdmc:/config/TouchpadNX/profiles",0777);
     char path[128];
@@ -390,7 +391,15 @@ public:
 
 class SettingsOverlay : public tsl::Overlay {
     void initServices() override {
-        sd_mounted=R_SUCCEEDED(fsdevMountSdmc());
+        sd_mounted=false;
+        sdmc_ready=false;
+        struct stat root{};
+        if(stat("sdmc:/",&root)==0) {
+            sdmc_ready=true;
+        } else {
+            sd_mounted=R_SUCCEEDED(fsdevMountSdmc());
+            sdmc_ready=sd_mounted || stat("sdmc:/",&root)==0;
+        }
         connect();
     }
     void exitServices() override {
@@ -399,6 +408,7 @@ class SettingsOverlay : public tsl::Overlay {
             fsdevUnmountDevice("sdmc");
             sd_mounted=false;
         }
+        sdmc_ready=false;
     }
     void onShow() override { visible=true; pause(true); }
     void onHide() override { visible=false; pause(false); }
@@ -414,10 +424,16 @@ public:
         if(hud_redraw_frames!=0) {
             renderer->fillScreen(tsl::Color{0,0,0,0});
             if(hud_is_visible()) {
-                const s32 x=std::clamp(static_cast<s32>(std::lround(config.x)),0,1279);
-                const s32 width=std::min(static_cast<s32>(std::lround(config.width)),1280-x);
-                const s32 height=tsl::cfg::FramebufferHeight;
-                draw_rounded(renderer,x,0,width,height,std::min(28,std::min(width,height)/2),hud_color());
+                // The HUD framebuffer is half resolution in both axes. Its layer is scaled
+                // back to the 1920x1080 screen, which keeps memory use safely below the
+                // applet heap limit even for a full-height zone.
+                const s32 framebuffer_width=tsl::cfg::FramebufferWidth;
+                const s32 framebuffer_height=tsl::cfg::FramebufferHeight;
+                const float scale=static_cast<float>(framebuffer_width)/1280.0f;
+                const s32 x=std::clamp(static_cast<s32>(std::lround(config.x*scale)),0,framebuffer_width-1);
+                const s32 width=std::min(static_cast<s32>(std::lround(config.width*scale)),framebuffer_width-x);
+                const s32 height=framebuffer_height;
+                draw_rounded(renderer,x,0,width,height,std::min(14,std::min(width,height)/2),hud_color());
             }
             --hud_redraw_frames;
         }
@@ -485,14 +501,16 @@ int main(int argc,char** argv) {
     smExit();
     const float output_scale=1.5f;
     const long logical_height=std::clamp(std::lround(config.height),80L,720L);
+    const long layer_height=std::clamp(std::lround(logical_height*output_scale),1L,1080L);
     // A full-width strip follows the layout used by proven persistent monitor
-    // overlays and keeps horizontal placement inside the framebuffer itself.
-    tsl::cfg::FramebufferWidth=1280;
-    tsl::cfg::FramebufferHeight=static_cast<u16>(logical_height);
+    // overlays. Rendering it at half resolution and scaling the layer back to
+    // 1920x1080 cuts framebuffer memory by 4x, preventing loader OOM crashes.
+    tsl::cfg::FramebufferWidth=640;
+    tsl::cfg::FramebufferHeight=static_cast<u16>(std::max(1L,std::lround(logical_height*0.5f)));
     tsl::cfg::LayerWidth=1920;
-    tsl::cfg::LayerHeight=static_cast<u16>(std::lround(logical_height*output_scale));
+    tsl::cfg::LayerHeight=static_cast<u16>(layer_height);
     tsl::cfg::LayerPosX=0;
-    tsl::cfg::LayerPosY=static_cast<u16>(std::clamp(std::lround(config.y*output_scale),0L,1080L));
+    tsl::cfg::LayerPosY=static_cast<u16>(std::clamp(std::lround(config.y*output_scale),0L,1080L-layer_height));
     tsl::cfg::InputEnabled=false;
     tsl::cfg::FrameDelayNs=HudFrameDelayNs;
     tsl::cfg::FramebufferCount=2;

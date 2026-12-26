@@ -17,3 +17,14 @@ foreach ($source in $lock.sources) {
     & git -C $destination checkout --detach FETCH_HEAD
     if ($LASTEXITCODE -ne 0) { throw "Checkout failed: $($source.name)" }
 }
+# TouchpadNX HUD needs a few libtesla extensions that are not in the pinned upstream commit.
+$libtesla = Join-Path $root '.research\libtesla'
+$patch = Join-Path $root 'patches\libtesla-hud-support.patch'
+if ((Test-Path -LiteralPath $libtesla) -and (Test-Path -LiteralPath $patch)) {
+    & git -C $libtesla apply --check $patch 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        & git -C $libtesla apply $patch
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to apply libtesla HUD patch' }
+        Write-Output 'Applied: libtesla HUD patch'
+    }
+}

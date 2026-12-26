@@ -1,0 +1,144 @@
+diff --git a/include/tesla.hpp b/include/tesla.hpp
+index c0e9830..649ecad 100644
+--- a/include/tesla.hpp
++++ b/include/tesla.hpp
+@@ -88,6 +88,9 @@ namespace tsl {
+         extern u16 LayerPosY;                   ///< Y position of the Tesla layer
+         extern u16 FramebufferWidth;            ///< Width of the framebuffer
+         extern u16 FramebufferHeight;           ///< Height of the framebuffer
++        extern u8  FramebufferCount;            ///< Number of framebuffer slots
++        extern bool InputEnabled;               ///< Whether overlay input processing is enabled
++        extern u64 FrameDelayNs;                ///< Optional delay after each rendered frame
+         extern u64 launchCombo;                 ///< Overlay activation key combo
+ 
+     }
+@@ -919,6 +922,13 @@ namespace tsl {
+                 Renderer::s_opacity = opacity;
+             }
+ 
++            /**
++             * @brief Whether the renderer initialized successfully
++             */
++            bool isInitialized() const {
++                return this->m_initialized;
++            }
++
+             bool m_initialized = false;
+             ViDisplay m_display;
+             ViLayer m_layer;
+@@ -1027,17 +1037,31 @@ namespace tsl {
+              *
+              */
+             void init() {
+-
+-                cfg::LayerPosX = 0;
+-                cfg::LayerPosY = 0;
+-                cfg::FramebufferWidth  = 448;
+-                cfg::FramebufferHeight = 720;
+-                cfg::LayerWidth  = cfg::ScreenHeight * (float(cfg::FramebufferWidth) / float(cfg::FramebufferHeight));
+-                cfg::LayerHeight = cfg::ScreenHeight;
++                // Only apply the stock layout when the overlay did not request a custom one.
++                if (!this->m_initialized && (cfg::FramebufferWidth == 0 || cfg::FramebufferHeight == 0)) {
++                    cfg::LayerPosX = 0;
++                    cfg::LayerPosY = 0;
++                    cfg::FramebufferWidth  = 448;
++                    cfg::FramebufferHeight = 720;
++                    cfg::LayerWidth  = static_cast<u16>(cfg::ScreenHeight * (float(cfg::FramebufferWidth) / float(cfg::FramebufferHeight)));
++                    cfg::LayerHeight = cfg::ScreenHeight;
++                }
+ 
+                 if (this->m_initialized)
+                     return;
+ 
++                cfg::FramebufferWidth  = std::clamp<u16>(cfg::FramebufferWidth, 32, 1280);
++                cfg::FramebufferHeight = std::clamp<u16>(cfg::FramebufferHeight, 16, 720);
++                if (cfg::LayerWidth == 0)
++                    cfg::LayerWidth = static_cast<u16>(std::min<u32>(cfg::ScreenWidth, cfg::ScreenHeight * (float(cfg::FramebufferWidth) / float(cfg::FramebufferHeight))));
++                if (cfg::LayerHeight == 0)
++                    cfg::LayerHeight = cfg::ScreenHeight;
++                cfg::LayerWidth  = std::clamp<u16>(cfg::LayerWidth, 1, cfg::ScreenWidth);
++                cfg::LayerHeight = std::clamp<u16>(cfg::LayerHeight, 1, cfg::ScreenHeight);
++                cfg::LayerPosX = std::min<u16>(cfg::LayerPosX, cfg::ScreenWidth - cfg::LayerWidth);
++                cfg::LayerPosY = std::min<u16>(cfg::LayerPosY, cfg::ScreenHeight - cfg::LayerHeight);
++                cfg::FramebufferCount = std::clamp<u8>(cfg::FramebufferCount, 1, 3);
++
+                 tsl::hlp::doWithSmSession([this]{
+                     ASSERT_FATAL(viInitialize(ViServiceType_Manager));
+                     ASSERT_FATAL(viOpenDefaultDisplay(&this->m_display));
+@@ -1062,7 +1086,21 @@ namespace tsl {
+                     ASSERT_FATAL(viSetLayerSize(&this->m_layer, cfg::LayerWidth, cfg::LayerHeight));
+                     ASSERT_FATAL(viSetLayerPosition(&this->m_layer, cfg::LayerPosX, cfg::LayerPosY));
+                     ASSERT_FATAL(nwindowCreateFromLayer(&this->m_window, &this->m_layer));
+-                    ASSERT_FATAL(framebufferCreate(&this->m_framebuffer, &this->m_window, cfg::FramebufferWidth, cfg::FramebufferHeight, PIXEL_FORMAT_RGBA_4444, 2));
++
++                    Result fbResult = framebufferCreate(&this->m_framebuffer, &this->m_window, cfg::FramebufferWidth, cfg::FramebufferHeight, PIXEL_FORMAT_RGBA_4444, cfg::FramebufferCount);
++                    // A double/triple-buffered full-size overlay can exhaust the small applet heap.
++                    // Retry single-buffered instead of crashing the whole overlay loader.
++                    if (R_FAILED(fbResult) && cfg::FramebufferCount > 1)
++                        fbResult = framebufferCreate(&this->m_framebuffer, &this->m_window, cfg::FramebufferWidth, cfg::FramebufferHeight, PIXEL_FORMAT_RGBA_4444, 1);
++                    if (R_FAILED(fbResult)) {
++                        nwindowClose(&this->m_window);
++                        viDestroyManagedLayer(&this->m_layer);
++                        viCloseDisplay(&this->m_display);
++                        eventClose(&this->m_vsyncEvent);
++                        viExit();
++                        return;
++                    }
++
+                     ASSERT_FATAL(setInitialize());
+                     ASSERT_FATAL(this->initFonts());
+                     setExit();
+@@ -3023,6 +3061,10 @@ namespace tsl {
+             gfx::Renderer::get().init();
+         }
+ 
++        bool isScreenInitialized() const {
++            return gfx::Renderer::get().isInitialized();
++        }
++
+         /**
+          * @brief Exits the Renderer
+          *
+@@ -3534,6 +3576,15 @@ namespace tsl {
+ 
+         tsl::hlp::doWithSmSession([&overlay]{ overlay->initServices(); });
+         overlay->initScreen();
++        if (!overlay->isScreenInitialized()) {
++            shData.running = false;
++            threadWaitForExit(&backgroundThread);
++            threadClose(&backgroundThread);
++            overlay->exitServices();
++            delete overlay;
++            eventClose(&shData.comboEvent);
++            return 0;
++        }
+         overlay->changeTo(overlay->loadInitialGui());
+ 
+ 
+@@ -3564,12 +3615,15 @@ namespace tsl {
+ 
+                 {
+                     std::scoped_lock lock(shData.dataMutex);
+-                    if (!overlay->fadeAnimationPlaying()) {
++                    if (cfg::InputEnabled && !overlay->fadeAnimationPlaying()) {
+                         overlay->handleInput(shData.keysDownPending, shData.keysHeld, shData.touchState.count, shData.touchState.touches[0], shData.joyStickPosLeft, shData.joyStickPosRight);
+                     }
+                     shData.keysDownPending = 0;
+                 }
+ 
++                if (cfg::FrameDelayNs > 0)
++                    svcSleepThread(cfg::FrameDelayNs);
++
+                 if (overlay->shouldHide())
+                     break;
+ 
+@@ -3612,6 +3666,9 @@ namespace tsl::cfg {
+     u16 LayerPosY   = 0;
+     u16 FramebufferWidth  = 0;
+     u16 FramebufferHeight = 0;
++    u8  FramebufferCount  = 2;
++    bool InputEnabled = true;
++    u64 FrameDelayNs = 0;
+     u64 launchCombo = HidNpadButton_L | HidNpadButton_Down | HidNpadButton_StickR;
+ }
+ 
